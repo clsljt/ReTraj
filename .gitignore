@@ -1,0 +1,13 @@
+data/
+outputs/
+third_party/
+__pycache__/
+*.pyc
+*.pt
+*.pth
+*.ckpt
+*.npz
+*.log
+.DS_Store
+._*
+.env

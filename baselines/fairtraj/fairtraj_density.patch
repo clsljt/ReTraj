@@ -1,0 +1,51 @@
+diff --git a/src/fairtraj/preprocessing/density.py b/src/fairtraj/preprocessing/density.py
+index a628edf..f295567 100644
+--- a/src/fairtraj/preprocessing/density.py
++++ b/src/fairtraj/preprocessing/density.py
+@@ -99,10 +99,13 @@ def restricted_kernel_density_estimation(trajectories: Iterable[Iterable[Iterabl
+ 
+     densities = []
+     for i, neighbors in enumerate(search_lists):
+-        if len(neighbors) > 1:
++        if len(neighbors) > 2:
+             kde_data = np.array([[node.center.x, node.center.y] for node in neighbors]).T
+-            kde = gaussian_kde(kde_data, bw_method="scott")
+-            densities.append(kde([[nodes[i].center.x], [nodes[i].center.y]])[0])
++            try:
++                kde = gaussian_kde(kde_data, bw_method="scott")
++                densities.append(float(kde([[nodes[i].center.x], [nodes[i].center.y]])[0]))
++            except Exception:
++                densities.append(0.0)
+         else:
+             densities.append(0.0)
+ 
+@@ -114,10 +117,11 @@ def restricted_kernel_density_estimation(trajectories: Iterable[Iterable[Iterabl
+ def mean_pool_density(traj: Iterable[Iterable[float]], qdtree: QuadTree) -> float:
+     densities = []
+     for lat, lon, *_ in traj:
+-        _, node = qdtree.find((lat * 1e6, lon * 1e6))
+-        if node is None:
+-            raise ValueError(f"Point ({lat}, {lon}) is outside the quadtree bounds.")
+-        densities.append(node.density)
++        res = qdtree.find((lat * 1e6, lon * 1e6))
++        if res is not None and res[1] is not None:
++            densities.append(res[1].density)
++        else:
++            densities.append(0.0)
+     return float(np.mean(densities))
+ 
+ 
+@@ -228,10 +232,9 @@ def build_density_graph(trajectories, qdtree: QuadTree, nodes: list) -> Data:
+     for traj in trajectories:
+         node_seq = []
+         for lat, lon, *_ in traj:
+-            _, node = qdtree.find([lat * 1e6, lon * 1e6])
+-            if node is None:
+-                raise ValueError(f"Point ({lat}, {lon}) is outside the quadtree bounds.")
+-            node_seq.append(node_to_index[str(node)])
++            res = qdtree.find([lat * 1e6, lon * 1e6])
++            if res is not None and res[1] is not None and str(res[1]) in node_to_index:
++                node_seq.append(node_to_index[str(res[1])])
+         for i in range(1, len(node_seq)):
+             if node_seq[i - 1] != node_seq[i]:
+                 edges.add((node_seq[i - 1], node_seq[i]))
