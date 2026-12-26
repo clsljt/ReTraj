@@ -331,7 +331,7 @@ def main():
 
         results["models"][mname] = mres
 
-    out_path = f"{ROOT_DIR}/outputs/exp37_t4_nyc_poi_gen_s42.json"
+    out_path = f"{ROOT_DIR}/outputs/paper_suite/generation_nyc_3rounds_s42.json"
     os.makedirs(os.path.dirname(out_path), exist_ok=True)
     with open(out_path, "w") as f:
         json.dump(results, f, indent=2)

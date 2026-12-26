@@ -1,4 +1,4 @@
-"""EXP-55 jobs. noise: Base + 6-round ReTraj at one noise level; legacy: old 2-round setting; da: four heuristic/diffusion baselines; fair: FairTraj."""
+"""Robustness to noisy training data (S2TUL, Sydney). --job noise: Base + 6-round ReTraj at one noise level; legacy: old 2-round setting; da: four heuristic/diffusion baselines; fair: FairTraj."""
 import os
 import sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))  # repo root
@@ -10,12 +10,12 @@ p.add_argument("--job", choices=["noise", "legacy", "da", "fair"], required=True
 p.add_argument("--eta", type=float, default=0.0); p.add_argument("--gpu", type=int, required=True); p.add_argument("--dir", required=True); p.add_argument("--smoke", action="store_true")
 a = p.parse_args(); dev = torch.device(f"cuda:{a.gpu}"); T0 = time.time()
 tag = {"noise": f"noise_eta{int(round(a.eta*100))}", "legacy": f"legacy_eta{int(round(a.eta*100))}", "da": "da", "fair": "fair"}[a.job]
-out = f"{a.dir}/exp55_{tag}.json"
+out = f"{a.dir}/{tag}.json"
 os.makedirs(a.dir, exist_ok=True)
 if os.path.exists(out) and not a.smoke: sys.exit("refuse to overwrite")
 sm = {"max_epochs": 2} if a.smoke else {}
 def dump(o): json.dump(o, open(out + ".tmp", "w"), indent=2); os.replace(out + ".tmp", out)
-def save(name, d): np.savez_compressed(f"{a.dir}/exp55_set_{name}.npz", **{k: d[k].cpu().numpy() for k in ("locs", "vm", "uids")})
+def save(name, d): np.savez_compressed(f"{a.dir}/trainset_{name}.npz", **{k: d[k].cpu().numpy() for k in ("locs", "vm", "uids")})
 def same(x, y, ks=("acc@1", "acc@5", "macro_f1")): return all(x[k] == y[k] for k in ks)
 R = ROOT_DIR; res = {"tag": tag, "smoke": a.smoke, "seed": 42}
 if a.job == "fair":
@@ -59,8 +59,8 @@ else:
             cm, ti = fit(pool, 42 + it, f"It{it}"); gs["n_candidates"] = 3 * nc
             res["iters"].append({"iter": it, "n": int(pool["uids"].size(0)), "gen": gs, "train": ti, "test": ev(cm), "val": ev(cm, "val")}); dump(res)
         print(tag, [(r["iter"], r["test"]["acc@1"]) for r in res["iters"]], flush=True)
-        if a.job == "noise" and a.eta == 0 and not a.smoke and os.path.exists(f"{ROOT_DIR}/outputs/exp45/s2tul_sydney__retrain.json"):
-            ref = json.load(open(f"{ROOT_DIR}/outputs/exp45/s2tul_sydney__retrain.json"))["iters"]
+        if a.job == "noise" and a.eta == 0 and not a.smoke and os.path.exists(f"{ROOT_DIR}/outputs/tul/s2tul_sydney__retrain.json"):
+            ref = json.load(open(f"{ROOT_DIR}/outputs/tul/s2tul_sydney__retrain.json"))["iters"]
             ok = all(same(x["test"], y["test"]) for x, y in zip(res["iters"], ref)) and res["iters"][0]["test"]["acc@1"] == 0.4211 and max(r["test"]["acc@1"] for r in res["iters"][1:]) == 0.4392
-            res["gate_exp45_identical"] = ok; print("identical to exp45:", ok, flush=True)
+            res["matches_tul_6rounds"] = ok; print("identical to tul_6rounds:", ok, flush=True)
 res["done"] = True; res["elapsed_sec"] = round(time.time() - T0, 1); dump(res); print("DONE", tag, res["elapsed_sec"], flush=True)

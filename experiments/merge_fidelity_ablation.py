@@ -6,7 +6,7 @@ def best(r):
     if r["combo"] == "rotan_nyc":
         return max(ft, key=lambda x: (x["test"]["acc@1"], x["test"]["acc@5"], x["test"]["mrr"]))["iter"]
     return min(ft, key=lambda x: x["test"]["mean_jsd"])["iter"]
-out = {"exp": "exp43_fidelity_layer_ablation", "seed": 42, "base": {}, "variants": {}}
+out = {"exp": "fidelity_ablation", "seed": 42, "base": {}, "variants": {}}
 for f in sorted(glob.glob(os.path.join(d, "base__*.json"))):
     r = json.load(open(f)); out["base"][r["combo"]] = r
 for f in sorted(glob.glob(os.path.join(d, "*__*.json"))):

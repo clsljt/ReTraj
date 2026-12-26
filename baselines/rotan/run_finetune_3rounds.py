@@ -112,9 +112,9 @@ def main():
         "generation_ft": run_generation_ft(dev),
         "elapsed_sec": round(time.time() - t0, 1),
     }
-    p = f"{ROOT_DIR}/outputs/paper_suite/exp36_st_rsi_ft_s42.json"
+    p = f"{ROOT_DIR}/outputs/paper_suite/finetune_3rounds_s42.json"
     json.dump(out, open(p, "w"), indent=2)
-    print(f"ALL EXP-36 DONE in {out['elapsed_sec']}s -> {p}", flush=True)
+    print(f"DONE in {out['elapsed_sec']}s -> {p}", flush=True)
 
 
 if __name__ == "__main__":

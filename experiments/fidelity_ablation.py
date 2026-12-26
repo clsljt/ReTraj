@@ -1,4 +1,4 @@
-"""EXP-43: layer-wise ablation of fidelity control (seed 42).
+"""Layer-wise ablation of fidelity control (seed 42).
 
 Layers: Phi_phys = physical constraints, Phi_self = local self-consistency (rank <= tau type checks).
 Variants (fidelity_control otherwise identical to the original scripts):

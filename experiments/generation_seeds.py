@@ -1,7 +1,7 @@
-"""EXP-51: T4 Foursquare-NYC, seeds 43/44, 6 rounds; settings identical to exp50 except the seed.
-Seed rule (fixed before running; equals exp50 at s=42): Base set_seed(s); gen seed 500+100*(s-42)+it; FT set_seed(s+100+it); eval seed 777.
+"""Generation on Foursquare-NYC, seeds 43/44, 6 rounds; settings identical to generation_6rounds except the seed.
+Seed rule (fixed before running; equals generation_6rounds at s=42): Base set_seed(s); gen seed 500+100*(s-42)+it; FT set_seed(s+100+it); eval seed 777.
 All arms of one (model, seed) share one saved Base.  Data split unchanged.
-arm check38: NOT a result arm.  Exact exp38 recipe (gen seed 10*s+it, deepcopy instead of make()+load, 3 rounds) to verify against exp38 per-seed values.
+arm legacy_seed: NOT a result arm.  Exact run_multi_seed recipe (gen seed 10*s+it, deepcopy instead of make()+load, 3 rounds) to verify against run_multi_seed per-seed values.
 """
 import os
 import sys
@@ -11,7 +11,7 @@ import argparse, copy, json, os, sys, time
 import torch
 ROOT = ROOT_DIR
 import run_t4_nyc_poi_gen as RN
-import exp43_fidelity_layer_ablation as E43
+import fidelity_ablation as FA
 
 
 def dump(o, p):
@@ -20,11 +20,11 @@ def dump(o, p):
 
 p = argparse.ArgumentParser()
 p.add_argument("--model", choices=["trajgpt", "volunteer"], required=True)
-p.add_argument("--arm", choices=["base", "ft", "nofid_ft", "ft_no_phys", "ft_no_self", "check38"], required=True)
+p.add_argument("--arm", choices=["base", "ft", "nofid_ft", "ft_no_phys", "ft_no_self", "legacy_seed"], required=True)
 p.add_argument("--seed", type=int, required=True); p.add_argument("--gpu", type=int, required=True); p.add_argument("--dir", required=True); p.add_argument("--smoke", action="store_true")
 a = p.parse_args()
 dev = torch.device(f"cuda:{a.gpu}"); is_vol = a.model == "volunteer"
-os.makedirs(a.dir, exist_ok=True); out = f"{a.dir}/exp51_t4_nyc_{a.model}_{a.arm}_s{a.seed}.json"
+os.makedirs(a.dir, exist_ok=True); out = f"{a.dir}/generation_seeds_nyc_{a.model}_{a.arm}_s{a.seed}.json"
 if os.path.exists(out) and not a.smoke: sys.exit("refuse to overwrite")
 tr, va, te, c_m, c_norm, nv, meta = RN.build_nyc_poi_tensors(f"{DATA_DIR}/nyc.pkl", win_len=32, stride=16, device=dev)
 
@@ -44,7 +44,7 @@ def ev(m, sp):
     return f(m, sp, c_m, c_norm, nv, dev, gen_eval=True, seed=777)
 
 
-ck = f"{a.dir}/exp51_base_nyc_{a.model}_s{a.seed}.pt"
+ck = f"{a.dir}/base_nyc_{a.model}_s{a.seed}.pt"
 if a.arm == "base":
     if os.path.exists(ck) and not a.smoke: sys.exit("refuse to overwrite base")
     RN.set_seed(a.seed); m = make(); m, ti = fit(m, tr, 1.5e-3 if is_vol else 1e-3, 70)
@@ -56,14 +56,14 @@ res = {"model": a.model, "arm": a.arm, "seed": a.seed, "smoke": a.smoke, "base_c
        "iters": [{"iter": 0, "test": ev(cur, te), "val": ev(cur, va)}]}
 kw = dict(max_alpha=0.35, w_syn=0.5, v_max_kmh=120.0, tau=50)
 t0 = time.time()
-for it in range(1, 2 if a.smoke else (4 if a.arm == "check38" else 7)):
-    gs = a.seed * 10 + it if a.arm == "check38" else 500 + 100 * (a.seed - 42) + it
+for it in range(1, 2 if a.smoke else (4 if a.arm == "legacy_seed" else 7)):
+    gs = a.seed * 10 + it if a.arm == "legacy_seed" else 500 + 100 * (a.seed - 42) + it
     if a.arm in ("ft_no_phys", "ft_no_self"):
-        aug, g = E43.gen_nyc(cur, is_vol, tr, c_m, c_norm, dev, seed=gs, **E43.FLAGS[a.arm[3:]], **kw)
+        aug, g = FA.gen_nyc(cur, is_vol, tr, c_m, c_norm, dev, seed=gs, **FA.FLAGS[a.arm[3:]], **kw)
     else:
         aug, g = RN.generate_rsi_nyc(cur, is_vol, tr, c_m, c_norm, dev, fidelity_control=a.arm != "nofid_ft", seed=gs, **kw)
     RN.set_seed(a.seed + 100 + it)
-    if a.arm == "check38":
+    if a.arm == "legacy_seed":
         nm = copy.deepcopy(cur)
     else:
         nm = make(); nm.load_state_dict(copy.deepcopy(cur.state_dict()))

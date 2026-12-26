@@ -1,9 +1,9 @@
-"""EXP-50: T4 Foursquare-NYC, 6 rounds.  Settings identical to exp37 / exp43 / exp49; only the number of rounds changes (3 -> 6).
-One process per (model, arm), all from the exp49 Base checkpoint (bit-identical to exp37's Base; test JSD is re-checked here).
-  retrain    exp37 ST-RSI      gen seed 300+it, train seed 42+it, new model, base lr, 70 epochs
-  ft         exp37 ST-RSI-FT   gen seed 500+it, train seed 142+it, previous weights, ft lr, 30 epochs
-  nofid_ft   exp49             as ft with fidelity_control=False
-  ft_no_phys / ft_no_self      exp43 gen_nyc with one layer off, FT settings
+"""Generation on Foursquare-NYC, 6 rounds.  Settings identical to run_t4_nyc_poi_gen / fidelity_ablation / generation_3rounds; only the number of rounds changes (3 -> 6).
+One process per (model, arm), all from the generation_3rounds Base checkpoint (bit-identical to run_t4_nyc_poi_gen's Base; test JSD is re-checked here).
+  retrain    run_t4_nyc_poi_gen ST-RSI      gen seed 300+it, train seed 42+it, new model, base lr, 70 epochs
+  ft         run_t4_nyc_poi_gen ST-RSI-FT   gen seed 500+it, train seed 142+it, previous weights, ft lr, 30 epochs
+  nofid_ft   generation_3rounds             as ft with fidelity_control=False
+  ft_no_phys / ft_no_self      fidelity_ablation gen_nyc with one layer off, FT settings
 """
 import os
 import sys
@@ -13,7 +13,7 @@ import argparse, copy, json, os, sys, time
 import torch
 ROOT = ROOT_DIR
 import run_t4_nyc_poi_gen as RN
-import exp43_fidelity_layer_ablation as E43
+import fidelity_ablation as FA
 
 
 def dump(o, p):
@@ -26,7 +26,7 @@ p.add_argument("--arm", choices=["retrain", "ft", "nofid_ft", "ft_no_phys", "ft_
 p.add_argument("--gpu", type=int, required=True); p.add_argument("--dir", required=True); p.add_argument("--smoke", action="store_true")
 a = p.parse_args()
 dev = torch.device(f"cuda:{a.gpu}"); is_vol = a.model == "volunteer"
-os.makedirs(a.dir, exist_ok=True); out = f"{a.dir}/exp50_t4_nyc_{a.model}_{a.arm}_s42.json"
+os.makedirs(a.dir, exist_ok=True); out = f"{a.dir}/generation_6rounds_nyc_{a.model}_{a.arm}_s42.json"
 if os.path.exists(out) and not a.smoke: sys.exit("refuse to overwrite")
 tr, va, te, c_m, c_norm, nv, meta = RN.build_nyc_poi_tensors(f"{DATA_DIR}/nyc.pkl", win_len=32, stride=16, device=dev)
 
@@ -46,7 +46,7 @@ def ev(m, sp):
     return f(m, sp, c_m, c_norm, nv, dev, gen_eval=True, seed=777)
 
 
-ck = f"{ROOT}/outputs/exp49_t4_nyc_nofid_ft/exp49_base_nyc_{a.model}_s42.pt"
+ck = f"{ROOT}/outputs/generation_3rounds/base_nyc_{a.model}_s42.pt"
 cur = make(); cur.load_state_dict(torch.load(ck, map_location=dev))
 res = {"model": a.model, "arm": a.arm, "seed": 42, "smoke": a.smoke, "base_ckpt": ck,
        "iters": [{"iter": 0, "test": ev(cur, te), "val": ev(cur, va)}]}
@@ -58,7 +58,7 @@ t0 = time.time()
 for it in range(1, 2 if a.smoke else 7):
     gs = (300 if a.arm == "retrain" else 500) + it
     if a.arm in ("ft_no_phys", "ft_no_self"):
-        aug, g = E43.gen_nyc(cur, is_vol, tr, c_m, c_norm, dev, seed=gs, **E43.FLAGS[a.arm[3:]], **kw)
+        aug, g = FA.gen_nyc(cur, is_vol, tr, c_m, c_norm, dev, seed=gs, **FA.FLAGS[a.arm[3:]], **kw)
     else:
         aug, g = RN.generate_rsi_nyc(cur, is_vol, tr, c_m, c_norm, dev, fidelity_control=a.arm != "nofid_ft", seed=gs, **kw)
     RN.set_seed((42 if a.arm == "retrain" else 142) + it)

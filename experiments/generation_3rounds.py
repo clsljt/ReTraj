@@ -1,7 +1,7 @@
-"""EXP-49: T4 Foursquare-NYC, FT version of No-Fidelity (exp37 only has a retrained No-Fidelity).
-Base, model init order, seeds and optimiser settings are exp37's (baselines/trajgpt/run_t4_nyc_poi_gen.py main); original functions imported unchanged.
+"""Generation on Foursquare-NYC, 3 rounds: trains the Base model, then ReTraj-FT and No-Fidelity-FT from it.
+Base, model init order, seeds and optimiser settings are run_t4_nyc_poi_gen's (baselines/trajgpt/run_t4_nyc_poi_gen.py main); original functions imported unchanged.
 Arms, both from the same Base, 3 rounds, pool = original train set each round:
-  st_rsi_ft : control rerun of exp37 ST-RSI-FT (120 km/h, consecutive cap 4, tau 50, gen seed 500+it, train seed 142+it)
+  st_rsi_ft : control rerun of run_t4_nyc_poi_gen ST-RSI-FT (120 km/h, consecutive cap 4, tau 50, gen seed 500+it, train seed 142+it)
   nofid_ft  : the same call with fidelity_control=False (no Phi_phys, no Phi_self; random selection of target_n), same seeds
 """
 import os
@@ -24,7 +24,7 @@ p.add_argument("--gpu", type=int, required=True); p.add_argument("--dir", requir
 a = p.parse_args()
 dev = torch.device(f"cuda:{a.gpu}"); is_vol = a.model == "VOLUNTEER"
 os.makedirs(a.dir, exist_ok=True)
-out = f"{a.dir}/exp49_t4_nyc_{a.model.lower()}_s42.json"; ck = f"{a.dir}/exp49_base_nyc_{a.model.lower()}_s42.pt"
+out = f"{a.dir}/generation_3rounds_nyc_{a.model.lower()}_s42.json"; ck = f"{a.dir}/base_nyc_{a.model.lower()}_s42.pt"
 if not a.smoke and (os.path.exists(out) or os.path.exists(ck)): sys.exit("refuse to overwrite")
 tr, va, te, c_m, c_norm, nv, meta = RN.build_nyc_poi_tensors(f"{DATA_DIR}/nyc.pkl", win_len=32, stride=16, device=dev)
 

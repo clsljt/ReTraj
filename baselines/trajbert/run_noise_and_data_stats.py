@@ -248,10 +248,10 @@ def main():
         "weak_to_strong": run_weak_to_strong_matrix(device),
         "elapsed_sec": round(time.time() - t0, 1),
     }
-    out_path = f"{ROOT_DIR}/outputs/paper_suite/exp31_final_analysis_s42.json"
+    out_path = f"{ROOT_DIR}/outputs/paper_suite/noise_and_data_stats_s42.json"
     os.makedirs(os.path.dirname(out_path), exist_ok=True)
     json.dump(out, open(out_path, "w"), indent=2)
-    print(f"\nALL EXP-31 DONE in {out['elapsed_sec']}s -> {out_path}", flush=True)
+    print(f"\nDONE in {out['elapsed_sec']}s -> {out_path}", flush=True)
 
 
 if __name__ == "__main__":

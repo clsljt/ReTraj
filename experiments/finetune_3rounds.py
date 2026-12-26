@@ -1,6 +1,6 @@
-"""EXP-42: fill +ReTraj-FT rows for S2TUL / MainTUL (Foursquare Sydney, NYC) and TERI (Chengdu, 2k, 50% missing).
+"""ReTraj-FT, 3 rounds, for S2TUL / MainTUL (Foursquare Sydney, NYC) and TERI (Chengdu, 2k, 50% missing).
 
-FT protocol follows baselines/rotan/run_exp36_st_rsi_ft.py::run_nextloc_ft:
+FT protocol follows baselines/rotan/run_finetune_3rounds.py::run_nextloc_ft:
   each round starts from the previous round's converged weights (no re-init), fine-tunes on the
   cumulative pool (D_k U synthetic_k) with ft_lr=2e-4, max_epochs=40, patience=8, eval_every=2, 3 rounds.
 Synthesis + fidelity filtering use each backbone's retrain (+ReTraj) multi-round parameters unchanged:

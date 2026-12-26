@@ -51,34 +51,34 @@ Each script trains the base model, runs the recursive rounds and writes a JSON f
 
 ```bash
 # TUL, 6 rounds.  --arm: retrain (ReTraj) | ft (ReTraj-FT) | nofid (no fidelity control)
-python experiments/exp45_n0_budget.py --combo s2tul_sydney --arm retrain --gpu 0 --dir outputs/tul
+python experiments/tul_6rounds.py --combo s2tul_sydney --arm retrain --gpu 0 --dir outputs/tul
 
 # Recovery on Chengdu, 6 rounds, all arms
-python experiments/exp48_t2_chengdu.py --model trajbert --gpu 0 --dir outputs/recovery
+python experiments/recovery_6rounds.py --model trajbert --gpu 0 --dir outputs/recovery
 
 # Next-location, 6 rounds on NYC; 3 rounds on both cities
-python experiments/exp43_fidelity_layer_ablation.py --job base    --combo rotan_nyc --gpu 0 --dir outputs/nextloc
-python experiments/exp43_fidelity_layer_ablation.py --job variant --combo rotan_nyc --variant full --gpu 0 --dir outputs/nextloc
+python experiments/fidelity_ablation.py --job base    --combo rotan_nyc --gpu 0 --dir outputs/fidelity_ablation
+python experiments/fidelity_ablation.py --job variant --combo rotan_nyc --variant full --gpu 0 --dir outputs/fidelity_ablation
 python baselines/rotan/run_rotan_multi_iter.py --gpu 0
 python baselines/getnext/run_getnext_dyn_graph.py
 
 # Generation on NYC: the base models first, then 6 rounds
-python experiments/exp49_t4_nyc_nofid_ft.py --model TrajGPT --gpu 0 --dir outputs/exp49_t4_nyc_nofid_ft
-python experiments/exp50_t4_nyc_6round.py   --model trajgpt --arm ft --gpu 0 --dir outputs/generation
+python experiments/generation_3rounds.py --model TrajGPT --gpu 0 --dir outputs/generation_3rounds
+python experiments/generation_6rounds.py --model trajgpt --arm ft --gpu 0 --dir outputs/generation
 ```
 
 Most scripts in `experiments/` accept `--smoke` for a quick run that only checks the pipeline.
 
 | Experiment | Script |
 |---|---|
-| ReTraj-FT for TUL and recovery | `experiments/exp42_ft_fill.py` |
-| Component ablation | `experiments/exp43_fidelity_layer_ablation.py`, `exp45_n0_budget.py`, `exp48_t2_chengdu.py`, `exp50_t4_nyc_6round.py` |
-| Synthetic-sample weight, threshold | `experiments/exp44_hparam_sensitivity.py`, `exp45_n0_budget.py` |
-| Per-round synthesis ratio | `experiments/exp53_alpha_sens.py` (`--job base` first) |
-| Multiple seeds | `baselines/rotan/run_exp38_3seed_sig.py`, `experiments/exp51_t4_nyc_seeds.py`, `baselines/trajbert/run_trajbert_rsi_converged.py` |
-| Data noise | `experiments/exp55_run.py` |
+| ReTraj-FT for TUL and recovery | `experiments/finetune_3rounds.py` |
+| Component ablation | `experiments/fidelity_ablation.py`, `tul_6rounds.py`, `recovery_6rounds.py`, `generation_6rounds.py` |
+| Synthetic-sample weight, threshold | `experiments/sensitivity_weight_threshold.py`, `tul_6rounds.py` |
+| Per-round synthesis ratio | `experiments/sensitivity_ratio.py` (`--job base` first) |
+| Multiple seeds | `baselines/rotan/run_multi_seed.py`, `experiments/generation_seeds.py`, `baselines/trajbert/run_trajbert_rsi_converged.py` |
+| Data noise | `experiments/noise_robustness.py` |
 
-`exp*_merge.py` collect the per-run files. In the result files `st_rsi` denotes ReTraj.
+`experiments/merge_*.py` collect the per-run files. In the result files `st_rsi` denotes ReTraj.
 
 Seeds are fixed, but several GPU operations are not deterministic, so repeated runs of some models (TrajBERT, TERI, GETNext)
 and of the noise- and diffusion-based baselines can differ.

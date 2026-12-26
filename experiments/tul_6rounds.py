@@ -1,4 +1,4 @@
-"""EXP-45: fixed per-round synthesis budget K = floor(alpha' * N0), alpha' = (N6-N0)/(6 N0) (N6 = round-6 size of the original run) (N0 = original train size, fixed outside the loop),
+"""TUL with 6 rounds (also TrajGPT on GeoLife). Per-round synthesis budget K = floor(alpha * N0) (N0 = original train size, fixed outside the loop),
 as in ROTAN's per_iter_add. Implemented WITHOUT touching the old generators: they compute the cap as
 int(round(N_cur * max_alpha)), so we pass max_alpha = K / N_cur, which makes the cap exactly K every round.
 (GeoLife: n_trials = min(2*N_cur, 3*K) follows from the same cap.)
@@ -6,11 +6,11 @@ int(round(N_cur * max_alpha)), so we pass max_alpha = K / N_cur, which makes the
 combos : s2tul_sydney, s2tul_nyc, maintul_sydney, maintul_nyc, trajgpt_geolife (ratios in ALPHA_STEPS)
 arms   : retrain (new model per round, default trainer), ft (continue from previous weights), nofid (fidelity off)
          6 rounds, cumulative pool, gen seed 42+100*it (+50 for nofid), train seed 42+it.
-TUL    : generate_s2tul_rsi(tau=clip(0.005|L|,5,50), top_k=5, w_syn=0.5); FT = exp42 (lr 2e-4, 40 ep, patience 8, eval 2).
-GeoLife: exp43 gen_trajgpt_geolife (bit-identical to generate_trajgpt_rsi), tau=20, v_max=120, w_syn=0.5;
-         FT = exp36 run_generation_ft TrajGPT (lr 2e-4, 40 ep, bs 64, patience 8, eval 2, w_syn 0.30).
-         --variant no_phys / no_self / rsir_step = exp43 fidelity-layer ablation (retrain arm).
---w_syn / --tau override for the sensitivity reruns (tau=inf -> no tau filtering, as in exp44).
+TUL    : generate_s2tul_rsi(tau=clip(0.005|L|,5,50), top_k=5, w_syn=0.5); FT = finetune_3rounds (lr 2e-4, 40 ep, patience 8, eval 2).
+GeoLife: fidelity_ablation gen_trajgpt_geolife (bit-identical to generate_trajgpt_rsi), tau=20, v_max=120, w_syn=0.5;
+         FT = run_finetune_3rounds run_generation_ft TrajGPT (lr 2e-4, 40 ep, bs 64, patience 8, eval 2, w_syn 0.30).
+         --variant no_phys / no_self / rsir_step = fidelity_ablation fidelity-layer ablation (retrain arm).
+--w_syn / --tau override for the sensitivity reruns (tau=inf -> no tau filtering, as in sensitivity_weight_threshold).
 """
 import os
 import sys
@@ -88,7 +88,7 @@ def run_tul(combo, arm, device, out, res, iters, w_syn, tau_ov, smoke):
 
 def run_geolife(arm, variant, device, out, res, iters, w_syn, tau_ov, smoke, base_ckpt):
     from run_trajgpt_geolife_rsi import TrajGPTVisit, build_geolife_tensors, evaluate_trajgpt_geolife, generate_trajgpt_rsi, set_seed, train_trajgpt
-    from exp43_fidelity_layer_ablation import FLAGS, gen_trajgpt_geolife
+    from fidelity_ablation import FLAGS, gen_trajgpt_geolife
     splits, num_vocab, c_m, c_norm = build_geolife_tensors(f"{DATA_DIR}/geolife_trajgpt", win_len=64, stride=16, device=device)
     ev = lambda m: evaluate_trajgpt_geolife(m, splits["test"], c_m, c_norm, num_vocab, device, gen_eval=True, seed=777)
     N0 = int(len(splits["train"]["reg"]))
@@ -119,11 +119,11 @@ def run_geolife(arm, variant, device, out, res, iters, w_syn, tau_ov, smoke, bas
     for it in range(1, iters + 1):
         n_cur = int(len(pool["reg"]))
         sd = 42 + it * 100 + (50 if arm == "nofid" else 0)
-        if variant == "full" and tau_ov != "inf":   # original generator (main table / exp36 / no_fidelity arm)
+        if variant == "full" and tau_ov != "inf":   # original generator (main table / run_finetune_3rounds / no_fidelity arm)
             pool, gs = generate_trajgpt_rsi(cm, pool, c_m, c_norm, device, fidelity_control=(arm != "nofid"), max_alpha=K / n_cur,
                                             w_syn=w_syn, v_max_kmh=120.0, tau=tau, seed=sd)
             gs["pass_rate"] = round(gs["passed"] / max(1, gs["raw_trials"]), 4) if arm != "nofid" else 1.0
-        else:                                        # exp43 switchable copy (layer ablation, tau=inf)
+        else:                                        # fidelity_ablation switchable copy (layer ablation, tau=inf)
             pool, gs = gen_trajgpt_geolife(cm, pool, c_m, c_norm, device, phys=fl["phys"], self_mode=fl["self_mode"], max_alpha=K / n_cur,
                                            w_syn=w_syn, v_max_kmh=120.0, tau=tau, seed=sd)
         set_seed(42 + it)

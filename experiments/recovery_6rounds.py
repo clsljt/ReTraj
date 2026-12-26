@@ -1,7 +1,7 @@
-"""EXP-48: T2 Chengdu full rerun (TrajBERT, TERI): Base trained once and saved; three arms from the SAME Base, 6 rounds each.
+"""Recovery on Chengdu (TrajBERT, TERI): Base trained once and saved; three arms from the SAME Base, 6 rounds each.
   retrain : original +ReTraj protocol (new model each round, cumulative pool), fidelity on
   ft      : identical synthesis/fidelity/seeds, but each round continues from the previous round's weights
-            (FT optimiser settings as in exp36/exp42: lr 2e-4, max_epochs 40, patience 8; TERI eval_every 2)
+            (FT optimiser settings as in finetune_3rounds: lr 2e-4, max_epochs 40, patience 8; TERI eval_every 2)
   nofid   : original No-Fidelity protocol (retrain, fidelity off, gen seed +50)
 TrajBERT settings = baselines/trajbert/run_trajbert_multi_iter.py (n 2000, cell .001, 600/round, w .5, bs 64, 200 ep, patience 15,
   tau 3, anchor MAE <= max(100, 1.05*val), min rate .75, top_k 3 (nofid 5), 2 trials, gen seed 42+100it(+50), set_seed 42+it).
@@ -56,7 +56,7 @@ def main():
     a = p.parse_args()
     dev = torch.device(f"cuda:{a.gpu}")
     os.makedirs(a.dir, exist_ok=True)
-    out = f"{a.dir}/exp48_t2_chengdu_{a.model}_s42.json"; ck = f"{a.dir}/exp48_base_{a.model}_chengdu_s42.pt"
+    out = f"{a.dir}/recovery_6rounds_{a.model}_s42.json"; ck = f"{a.dir}/base_{a.model}_chengdu_s42.pt"
     if not a.smoke and (os.path.exists(out) or os.path.exists(ck)):
         sys.exit("refuse to overwrite")
     D = load("chengdu", 0.001, dev); mp = D["mp"]
@@ -102,7 +102,7 @@ def main():
     t0 = time.time()
     set_seed(42)
     bm = make()
-    bm, bi = fit(bm, D["tr_g"], D["tr_cn"], D["tr_v"], ones(2000), base_kw, f"exp48-{a.model}-Base")
+    bm, bi = fit(bm, D["tr_g"], D["tr_cn"], D["tr_v"], ones(2000), base_kw, f"recovery-{a.model}-Base")
     br = ev(bm)
     torch.save(bm.state_dict(), ck)
     print(f"[{a.model} Base] {br} saved {ck}", flush=True)
@@ -121,9 +121,9 @@ def main():
             pw = torch.cat([pw, full(len(sg), 0.5)])
             set_seed(42 + it)
             if arm == "ft":
-                nm, ni = fit(copy.deepcopy(cm), pg, pcn, pv, pw, ft_kw, f"exp48-{a.model}-ft-It{it}")
+                nm, ni = fit(copy.deepcopy(cm), pg, pcn, pv, pw, ft_kw, f"recovery-{a.model}-ft-It{it}")
             else:
-                nm, ni = fit(make(), pg, pcn, pv, pw, base_kw, f"exp48-{a.model}-{arm}-It{it}")
+                nm, ni = fit(make(), pg, pcn, pv, pw, base_kw, f"recovery-{a.model}-{arm}-It{it}")
             tr = ev(nm)
             print(f"[{a.model} {arm} It{it}] n={len(pg)} gen={gs} val_mae={ni['best_val_mae']} TEST mae={tr['mae_m']} rmse={tr['rmse_m']}", flush=True)
             res[arm].append({"iter": it, "n": int(len(pg)), "gen": gs, "train": ni, "test": tr})

@@ -1,12 +1,12 @@
-"""EXP-44: one-at-a-time hyper-parameter sensitivity (seed 42), protocol = main-table +ReTraj row of each task.
+"""One-at-a-time hyper-parameter sensitivity (seed 42), protocol = main-table +ReTraj row of each task.
 
   t1 S2TUL Sydney  : baselines/s2tul/run_s2tul_paper_suite.py multi_iter st_rsi arm: 6 rounds retrain, cumulative pool,
                      generate_s2tul_rsi(fidelity_control=True, tau=clip(0.005|L|,5,50)=11, top_k=5, max_alpha=0.25 (of current pool),
                      w_syn=0.5, seed=42+100*it), train seed 42+it. rho (top_tau_rate>=0.40) fixed.
   t3 ROTAN NYC     : baselines/rotan/run_rotan_multi_iter.py (nyc_6iter): 6 rounds retrain, target_add=round(alpha*N0) per round,
-                     tau=34, top_k=10, w_syn=0.5. Generator = exp43 gen_rotan (bit-identical to the original).
+                     tau=34, top_k=10, w_syn=0.5. Generator = fidelity_ablation gen_rotan (bit-identical to the original).
   t4 TrajGPT GeoLife: baselines/trajgpt/run_trajgpt_geolife_rsi.py main(): 6 rounds retrain, max_alpha=0.35 (of current pool),
-                     tau=20, v_max=120, w_syn=0.5. Generator = exp43 gen_trajgpt_geolife (bit-identical).
+                     tau=20, v_max=120, w_syn=0.5. Generator = fidelity_ablation gen_trajgpt_geolife (bit-identical).
   t2 TrajBERT Chengdu: see run_t2 below.
 tau = inf means "no tau filtering": rank<=tau always true (S2TUL / ROTAN keep their score-based selection),
 GeoLife drops the any_future_hit check.
@@ -70,7 +70,7 @@ def run_t1(hp, device, out, res, iters, smoke):
 
 def run_t3(hp, device, out, res, iters, smoke, base_ckpt):
     from run_rotan_rsi import ROTAN, evaluate_rotan, load_checkin_tensors, set_seed, train_rotan
-    from exp43_fidelity_layer_ablation import gen_rotan
+    from fidelity_ablation import gen_rotan
     splits, num_locs, num_users, c_deg, c_norm = load_checkin_tensors(f"{DATA_DIR}/nyc.pkl", max_len=64, device=device)
     N0 = len(splits["train"]["uids"])
     res["tau_default"] = max(5, min(50, int(0.005 * num_locs)))
@@ -100,7 +100,7 @@ def run_t3(hp, device, out, res, iters, smoke, base_ckpt):
 
 def run_t4(hp, device, out, res, iters, smoke, base_ckpt):
     from run_trajgpt_geolife_rsi import TrajGPTVisit, build_geolife_tensors, evaluate_trajgpt_geolife, set_seed, train_trajgpt
-    from exp43_fidelity_layer_ablation import gen_trajgpt_geolife
+    from fidelity_ablation import gen_trajgpt_geolife
     splits, num_vocab, c_m, c_norm = build_geolife_tensors(f"{DATA_DIR}/geolife_trajgpt", win_len=64, stride=16, device=device)
     kw = {"max_epochs": 2} if smoke else {}
     ev = lambda m: evaluate_trajgpt_geolife(m, splits["test"], c_m, c_norm, num_vocab, device, gen_eval=True, seed=777)

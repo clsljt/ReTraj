@@ -199,7 +199,7 @@ def main():
         out["tasks"][mname] = {"mean_jsd": summarize_3seed(b_jsd, r_jsd, lower_is_better=True)}
 
     out["elapsed_sec"] = round(time.time() - t0, 1)
-    out_path = f"{ROOT_DIR}/outputs/exp38_3seed_significance.json"
+    out_path = f"{ROOT_DIR}/outputs/multi_seed.json"
     with open(out_path, "w") as f:
         json.dump(out, f, indent=2)
     print("\n=== SUMMARY ===", flush=True)

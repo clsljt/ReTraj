@@ -1,4 +1,4 @@
-"""Merge exp45 part files -> outputs/exp45_n0_budget_{main,ablation,sensitivity}_s42.json (+best round, round 6)."""
+"""Merge tul_6rounds part files -> outputs/tul_6rounds_{main,ablation,sensitivity}_s42.json (+best round, round 6)."""
 import glob, json, os, sys
 part_dir, out_prefix = sys.argv[1], sys.argv[2]
 def key(r, combo):

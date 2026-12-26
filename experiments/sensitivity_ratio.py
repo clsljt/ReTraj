@@ -24,7 +24,7 @@ p.add_argument("--dir", required=True); p.add_argument("--smoke", action="store_
 a = p.parse_args()
 dev = torch.device(f"cuda:{a.gpu}"); os.makedirs(a.dir, exist_ok=True)
 if a.job == "run" and a.pct is None: sys.exit("--pct is required for --job run")
-tag = f"exp53_{a.combo}_" + ("base_job" if a.job == "base" else f"alpha{a.pct / 100:g}"); out = f"{a.dir}/{tag}_s42.json"; ck = f"{a.dir}/exp53_base_{a.combo}_s42.pt"
+tag = f"sensitivity_ratio_{a.combo}_" + ("base_job" if a.job == "base" else f"alpha{a.pct / 100:g}"); out = f"{a.dir}/{tag}_s42.json"; ck = f"{a.dir}/base_{a.combo}_s42.pt"
 if os.path.exists(out) and not a.smoke: sys.exit("refuse to overwrite")
 sm = {"max_epochs": 2} if a.smoke else {}
 

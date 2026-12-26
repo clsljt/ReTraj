@@ -1,4 +1,4 @@
-"""Merge EXP-42 part files into outputs/exp42_ft_fill_s42.json, with best-round selection.
+"""Merge finetune_3rounds part files into outputs/finetune_3rounds_s42.json, with best-round selection.
 Best round among FT rounds 1-3: TUL by Acc@1 (tie -> Acc@5, then F1); TERI by MAE (tie -> RMSE).
 All metrics of the chosen row come from that single round."""
 import glob
@@ -20,7 +20,7 @@ def best_round(r):
     return b["iter"]
 
 
-out = {"exp": "exp42_ft_fill", "seed": 42, "main": {}, "side_wsyn035": {}}
+out = {"exp": "finetune_3rounds", "seed": 42, "main": {}, "side_wsyn035": {}}
 for f in sorted(glob.glob(os.path.join(part_dir, "*.json"))):
     r = json.load(open(f))
     if r.get("smoke"):
