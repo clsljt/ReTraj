@@ -1,11 +1,11 @@
 """EXP-44: one-at-a-time hyper-parameter sensitivity (seed 42), protocol = main-table +ReTraj row of each task.
 
-  t1 S2TUL Sydney  : s2tul/run_s2tul_paper_suite.py multi_iter st_rsi arm: 6 rounds retrain, cumulative pool,
+  t1 S2TUL Sydney  : baselines/s2tul/run_s2tul_paper_suite.py multi_iter st_rsi arm: 6 rounds retrain, cumulative pool,
                      generate_s2tul_rsi(fidelity_control=True, tau=clip(0.005|L|,5,50)=11, top_k=5, max_alpha=0.25 (of current pool),
                      w_syn=0.5, seed=42+100*it), train seed 42+it. rho (top_tau_rate>=0.40) fixed.
-  t3 ROTAN NYC     : rotan/run_rotan_multi_iter.py (nyc_6iter): 6 rounds retrain, target_add=round(alpha*N0) per round,
+  t3 ROTAN NYC     : baselines/rotan/run_rotan_multi_iter.py (nyc_6iter): 6 rounds retrain, target_add=round(alpha*N0) per round,
                      tau=34, top_k=10, w_syn=0.5. Generator = exp43 gen_rotan (bit-identical to the original).
-  t4 TrajGPT GeoLife: trajgpt/run_trajgpt_geolife_rsi.py main(): 6 rounds retrain, max_alpha=0.35 (of current pool),
+  t4 TrajGPT GeoLife: baselines/trajgpt/run_trajgpt_geolife_rsi.py main(): 6 rounds retrain, max_alpha=0.35 (of current pool),
                      tau=20, v_max=120, w_syn=0.5. Generator = exp43 gen_trajgpt_geolife (bit-identical).
   t2 TrajBERT Chengdu: see run_t2 below.
 tau = inf means "no tau filtering": rank<=tau always true (S2TUL / ROTAN keep their score-based selection),
@@ -129,7 +129,7 @@ def run_t4(hp, device, out, res, iters, smoke, base_ckpt):
 
 
 def run_t2(hp, device, out, res, iters, smoke):
-    """Copy of trajbert/run_trajbert_multi_iter.py (st_rsi arm), the script behind
+    """Copy of baselines/trajbert/run_trajbert_multi_iter.py (st_rsi arm), the script behind
     outputs/trajbert/chengdu_n2000_multi_iter_s42.json (main-table Base 107.67): n_train=2000, tau=3, rho=0.75, top_k=3,
     per_iter_syn=600 (= alpha 0.3 of N0=2000), syn_weight=0.5, MAE gate max(100, 1.05*val_mae), keep lowest anchor-MAE."""
     import numpy as np

@@ -15,7 +15,8 @@ RAW_DIR = os.environ.get("RETRAJ_RAW", os.path.join(DATA_DIR, "input_format"))
 FAIRTRAJ_SRC = os.environ.get("FAIRTRAJ_SRC", os.path.join(ROOT_DIR, "third_party", "FairTraj", "src"))
 GPU = int(os.environ.get("RETRAJ_GPU", "0"))
 
-for _sub in ("s2tul", "maintul", "trajbert", "teri", "rotan", "getnext", "trajgpt", "experiments", "baselines", "baselines/fairtraj"):
+for _sub in ("baselines/s2tul", "baselines/maintul", "baselines/trajbert", "baselines/teri", "baselines/rotan",
+             "baselines/getnext", "baselines/trajgpt", "experiments", "baselines", "baselines/fairtraj"):
     _p = os.path.join(ROOT_DIR, _sub)
     if _p not in sys.path:
         sys.path.append(_p)

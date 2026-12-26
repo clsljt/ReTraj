@@ -8,10 +8,10 @@ previous round with a small learning rate).
 
 | Task | Backbones | Folders |
 |---|---|---|
-| Trajectory-user linking (TUL) | S2TUL, MainTUL | `s2tul/`, `maintul/` |
-| Trajectory recovery | TrajBERT, TERI | `trajbert/`, `teri/` |
-| Next-location prediction | ROTAN, GETNext | `rotan/`, `getnext/` |
-| Trajectory generation | TrajGPT, VOLUNTEER | `trajgpt/` |
+| Trajectory-user linking (TUL) | S2TUL, MainTUL | `baselines/s2tul/`, `baselines/maintul/` |
+| Trajectory recovery | TrajBERT, TERI | `baselines/trajbert/`, `baselines/teri/` |
+| Next-location prediction | ROTAN, GETNext | `baselines/rotan/`, `baselines/getnext/` |
+| Trajectory generation | TrajGPT, VOLUNTEER | `baselines/trajgpt/` |
 
 The backbones are re-implemented here under one training and evaluation pipeline.
 
@@ -59,8 +59,8 @@ python experiments/exp48_t2_chengdu.py --model trajbert --gpu 0 --dir outputs/re
 # Next-location, 6 rounds on NYC; 3 rounds on both cities
 python experiments/exp43_fidelity_layer_ablation.py --job base    --combo rotan_nyc --gpu 0 --dir outputs/nextloc
 python experiments/exp43_fidelity_layer_ablation.py --job variant --combo rotan_nyc --variant full --gpu 0 --dir outputs/nextloc
-python rotan/run_rotan_multi_iter.py --gpu 0
-python getnext/run_getnext_dyn_graph.py
+python baselines/rotan/run_rotan_multi_iter.py --gpu 0
+python baselines/getnext/run_getnext_dyn_graph.py
 
 # Generation on NYC: the base models first, then 6 rounds
 python experiments/exp49_t4_nyc_nofid_ft.py --model TrajGPT --gpu 0 --dir outputs/exp49_t4_nyc_nofid_ft
@@ -75,7 +75,7 @@ Most scripts in `experiments/` accept `--smoke` for a quick run that only checks
 | Component ablation | `experiments/exp43_fidelity_layer_ablation.py`, `exp45_n0_budget.py`, `exp48_t2_chengdu.py`, `exp50_t4_nyc_6round.py` |
 | Synthetic-sample weight, threshold | `experiments/exp44_hparam_sensitivity.py`, `exp45_n0_budget.py` |
 | Per-round synthesis ratio | `experiments/exp53_alpha_sens.py` (`--job base` first) |
-| Multiple seeds | `rotan/run_exp38_3seed_sig.py`, `experiments/exp51_t4_nyc_seeds.py`, `trajbert/run_trajbert_rsi_converged.py` |
+| Multiple seeds | `baselines/rotan/run_exp38_3seed_sig.py`, `experiments/exp51_t4_nyc_seeds.py`, `baselines/trajbert/run_trajbert_rsi_converged.py` |
 | Data noise | `experiments/exp55_run.py` |
 
 `exp*_merge.py` collect the per-run files. In the result files `st_rsi` denotes ReTraj.

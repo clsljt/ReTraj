@@ -1,5 +1,5 @@
 """EXP-49: T4 Foursquare-NYC, FT version of No-Fidelity (exp37 only has a retrained No-Fidelity).
-Base, model init order, seeds and optimiser settings are exp37's (trajgpt/run_t4_nyc_poi_gen.py main); original functions imported unchanged.
+Base, model init order, seeds and optimiser settings are exp37's (baselines/trajgpt/run_t4_nyc_poi_gen.py main); original functions imported unchanged.
 Arms, both from the same Base, 3 rounds, pool = original train set each round:
   st_rsi_ft : control rerun of exp37 ST-RSI-FT (120 km/h, consecutive cap 4, tau 50, gen seed 500+it, train seed 142+it)
   nofid_ft  : the same call with fidelity_control=False (no Phi_phys, no Phi_self; random selection of target_n), same seeds

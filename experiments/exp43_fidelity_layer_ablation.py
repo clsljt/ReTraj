@@ -10,13 +10,13 @@ Variants (fidelity_control otherwise identical to the original scripts):
               terminates the sample and the WHOLE sample is discarded (no truncated prefix kept).
 
 Combos (protocol copied from the scripts that produced the main-table +ReTraj rows):
-  rotan_nyc      : rotan/run_rotan_multi_iter.py (city nyc_6iter): 6 rounds, retrain from scratch, cumulative pool,
+  rotan_nyc      : baselines/rotan/run_rotan_multi_iter.py (city nyc_6iter): 6 rounds, retrain from scratch, cumulative pool,
                    target_add = 0.25*N0 per round, top_k=10, tau=clip(0.005|V|,5,50), w_syn=0.5, gen seed 42+100*it.
                    Phi_phys = phys_ok (speed), Phi_self = rank_anchor<=tau. Kept samples are the top-ranked by
                    rank_anchor when Phi_self is on; without Phi_self there is no rank, so kept = uniform random.
-  trajgpt_geolife: trajgpt/run_trajgpt_geolife_rsi.py main(): 6 rounds, retrain, cumulative pool, max_alpha=0.35,
+  trajgpt_geolife: baselines/trajgpt/run_trajgpt_geolife_rsi.py main(): 6 rounds, retrain, cumulative pool, max_alpha=0.35,
                    tau=20, v_max=120. Phi_phys = speed + consecutive-repeat (<=6); Phi_self = any_future_hit.
-  volunteer_nyc  : trajgpt/run_t4_nyc_poi_gen.py ST-RSI-FT arm: 3 rounds FT from previous weights (lr 3e-4, 30 ep,
+  volunteer_nyc  : baselines/trajgpt/run_t4_nyc_poi_gen.py ST-RSI-FT arm: 3 rounds FT from previous weights (lr 3e-4, 30 ep,
                    bs 128, patience 10), pool = original train set each round (as in the original script),
                    max_alpha=0.35, tau=50, v_max=120, gen seed 500+it, train seed 142+it.
                    Phi_phys = speed + consecutive-repeat (<=4) + rog>=50m; Phi_self = any_future_hit.

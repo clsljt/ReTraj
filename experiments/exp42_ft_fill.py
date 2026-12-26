@@ -1,13 +1,13 @@
 """EXP-42: fill +ReTraj-FT rows for S2TUL / MainTUL (Foursquare Sydney, NYC) and TERI (Chengdu, 2k, 50% missing).
 
-FT protocol follows rotan/run_exp36_st_rsi_ft.py::run_nextloc_ft:
+FT protocol follows baselines/rotan/run_exp36_st_rsi_ft.py::run_nextloc_ft:
   each round starts from the previous round's converged weights (no re-init), fine-tunes on the
   cumulative pool (D_k U synthetic_k) with ft_lr=2e-4, max_epochs=40, patience=8, eval_every=2, 3 rounds.
 Synthesis + fidelity filtering use each backbone's retrain (+ReTraj) multi-round parameters unchanged:
   TUL  : generate_s2tul_rsi(fidelity_control=True, tau=clip(0.005*|L|,5,50), top_k=5, max_alpha=0.25, w_syn=0.5, seed=42+it*100)
-         (s2tul/run_s2tul_paper_suite.py multi_iter, maintul/run_tul_nyc_6iter.py)
+         (baselines/s2tul/run_s2tul_paper_suite.py multi_iter, baselines/maintul/run_tul_nyc_6iter.py)
   TERI : generate_uniform_post_fidelity(tau=5, max_anchor_mae_m=max(100, 1.25*val_mae), min_rate=0.65, top_k=5,
-         max_count=800, seed=42+it*100), syn weight 0.5   (teri/run_teri_uniform_fix.py)
+         max_count=800, seed=42+it*100), syn weight 0.5   (baselines/teri/run_teri_uniform_fix.py)
 --w_syn overrides the synthetic-sample weight (side run only).
 """
 import os

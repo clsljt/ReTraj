@@ -3,9 +3,9 @@
   ft      : identical synthesis/fidelity/seeds, but each round continues from the previous round's weights
             (FT optimiser settings as in exp36/exp42: lr 2e-4, max_epochs 40, patience 8; TERI eval_every 2)
   nofid   : original No-Fidelity protocol (retrain, fidelity off, gen seed +50)
-TrajBERT settings = trajbert/run_trajbert_multi_iter.py (n 2000, cell .001, 600/round, w .5, bs 64, 200 ep, patience 15,
+TrajBERT settings = baselines/trajbert/run_trajbert_multi_iter.py (n 2000, cell .001, 600/round, w .5, bs 64, 200 ep, patience 15,
   tau 3, anchor MAE <= max(100, 1.05*val), min rate .75, top_k 3 (nofid 5), 2 trials, gen seed 42+100it(+50), set_seed 42+it).
-TERI settings = teri/run_teri_uniform_fix.py (tau 5, anchor MAE <= max(100, 1.25*val), min rate .65, top_k 5, <= 800/round,
+TERI settings = baselines/teri/run_teri_uniform_fix.py (tau 5, anchor MAE <= max(100, 1.25*val), min rate .65, top_k 5, <= 800/round,
   w .5, gen seed 42+100it(+50), set_seed 42+it, train_teri defaults).
 Original training functions unchanged: both start best-selection at 1e9, so the starting weights never compete with FT epochs.
 """
