@@ -1,24 +1,22 @@
-import os
-import sys
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))  # repo root
-from retraj_paths import ROOT_DIR, DATA_DIR, GPU
+"""Three seeds (42, 43, 44), 3 rounds, best round per seed: ROTAN on NYC, GETNext on Sydney, TrajGPT and VOLUNTEER on NYC."""
+import argparse
 import copy
 import json
 import os
 import sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))  # repo root
 import time
 
 import numpy as np
-from scipy import stats
 import torch
+from scipy import stats
 
-
-from run_rotan_rsi import ROTAN, evaluate_rotan, generate_rotan_causal_rsi, load_checkin_tensors, set_seed, train_rotan
-from run_getnext_rsi import GETNext, build_flow_graph_sparse
-from run_trajgpt_geolife_rsi import TrajGPTVisit, build_geolife_tensors, evaluate_trajgpt_geolife, train_trajgpt
-from run_t4_generation_suite import VOLUNTEER, evaluate_volunteer, train_volunteer
-from run_t4_physics_only import gen_physics_only
-from run_t4_nyc_poi_gen import build_nyc_poi_tensors, generate_rsi_nyc
+from retraj_paths import DATA_DIR
+from common import save_json, set_seed
+from getnext import GETNext, build_flow_graph_sparse
+from rotan import ROTAN, evaluate_rotan, generate_nextloc, load_checkin_tensors, train_rotan
+from trajgpt import TrajGPT, build_nyc_poi_tensors, evaluate_trajgpt, generate_trajgpt, train_trajgpt
+from volunteer import VOLUNTEER, evaluate_volunteer, train_volunteer
 
 
 def summarize_3seed(base_vals, rsi_vals, lower_is_better=False):
@@ -47,7 +45,11 @@ def summarize_3seed(base_vals, rsi_vals, lower_is_better=False):
 
 
 def main():
-    device = torch.device(f"cuda:{GPU}")
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--gpu", type=int, default=0)
+    p.add_argument("--out", default="outputs/multi_seed.json")
+    a = p.parse_args()
+    device = torch.device(f"cuda:{a.gpu}")
     seeds = [42, 43, 44]
     t0 = time.time()
     out = {"seeds": seeds, "tasks": {}}
@@ -55,7 +57,7 @@ def main():
     # =========================================================================
     # 1. Task 2: ROTAN (Foursquare-NYC) 3-Seed
     # =========================================================================
-    print("\n=== [1/5] Task 2: ROTAN (Foursquare-NYC) 3-Seed ===", flush=True)
+    print("\n=== [1/4] Task 2: ROTAN (Foursquare-NYC) 3-Seed ===", flush=True)
     splits, num_locs, num_users, c_deg, c_norm = load_checkin_tensors(f"{DATA_DIR}/nyc.pkl", max_len=64, device=device)
     tau = max(5, min(50, int(0.005 * num_locs)))
     b_a1, r_a1, b_a5, r_a5, b_mrr, r_mrr = [], [], [], [], [], []
@@ -68,7 +70,7 @@ def main():
         pool = {k: v.clone() for k, v in splits["train"].items()}
         best_r = b0
         for it in range(1, 4):
-            pool, _ = generate_rotan_causal_rsi(
+            pool, _ = generate_nextloc(
                 cm, pool, c_deg, c_norm, device,
                 fidelity_control=True, tau=tau, top_k=5, max_alpha=0.25, w_syn=0.5, seed=sd + it * 100
             )
@@ -92,7 +94,7 @@ def main():
     # =========================================================================
     # 2. Task 2: GETNext (Foursquare-Sydney, Dynamic Flow Graph) 3-Seed
     # =========================================================================
-    print("\n=== [2/5] Task 2: GETNext (Foursquare-Sydney) 3-Seed ===", flush=True)
+    print("\n=== [2/4] Task 2: GETNext (Foursquare-Sydney) 3-Seed ===", flush=True)
     splits, num_locs, num_users, c_deg, c_norm = load_checkin_tensors(f"{DATA_DIR}/sydney.pkl", max_len=64, device=device)
     tau = max(5, min(50, int(0.005 * num_locs)))
     adj0 = build_flow_graph_sparse(splits["train"]["in_locs"], splits["train"]["tgt_locs"], num_locs, device)
@@ -106,7 +108,7 @@ def main():
         pool = {k: v.clone() for k, v in splits["train"].items()}
         best_r = b0
         for it in range(1, 4):
-            pool, _ = generate_rotan_causal_rsi(
+            pool, _ = generate_nextloc(
                 cm, pool, c_deg, c_norm, device,
                 fidelity_control=True, tau=tau, top_k=5, max_alpha=0.25, w_syn=0.5, seed=sd + it * 100
             )
@@ -129,42 +131,15 @@ def main():
     }
 
     # =========================================================================
-    # 3. Task 4: VOLUNTEER (GeoLife GPS) 3-Seed (+ST-RSI-FT)
-    # =========================================================================
-    print("\n=== [3/5] Task 4: VOLUNTEER (GeoLife GPS) 3-Seed ===", flush=True)
-    g_splits, g_vocab, g_cm, g_cn = build_geolife_tensors(f"{DATA_DIR}/geolife_trajgpt", win_len=64, stride=16, device=device)
-    b_jsd, r_jsd = [], []
-    for sd in seeds:
-        set_seed(sd)
-        bm = VOLUNTEER(g_vocab).to(device)
-        bm, _ = train_volunteer(bm, g_splits["train"], g_splits["val"], g_cm, g_cn, g_vocab, device)
-        b0 = evaluate_volunteer(bm, g_splits["test"], g_cm, g_cn, g_vocab, device, gen_eval=True, seed=777)
-        cm = copy.deepcopy(bm)
-        pool = {k: v.clone() for k, v in g_splits["train"].items()}
-        best_r = b0
-        for it in range(1, 4):
-            pool, _ = gen_physics_only(cm, True, pool, g_cm, g_cn, device, max_alpha=0.35, w_syn=0.30, v_max_kmh=350.0, seed=sd + it * 100)
-            set_seed(sd + it)
-            nm = copy.deepcopy(cm)
-            nm, _ = train_volunteer(nm, pool, g_splits["val"], g_cm, g_cn, g_vocab, device, max_epochs=40, batch_size=64, lr=3e-4, patience=8, eval_every=2)
-            tr = evaluate_volunteer(nm, g_splits["test"], g_cm, g_cn, g_vocab, device, gen_eval=True, seed=777)
-            if tr["mean_jsd"] < best_r["mean_jsd"]:
-                best_r = tr
-            cm = nm
-        b_jsd.append(b0["mean_jsd"]); r_jsd.append(best_r["mean_jsd"])
-        print(f"  [VOLUNTEER GeoLife s={sd}] Base MeanJSD={b0['mean_jsd']:.5f} -> ST-RSI-FT MeanJSD={best_r['mean_jsd']:.5f}", flush=True)
-    out["tasks"]["volunteer_geolife"] = {"mean_jsd": summarize_3seed(b_jsd, r_jsd, lower_is_better=True)}
-
-    # =========================================================================
-    # 4 & 5. Task 4: TrajGPT & VOLUNTEER (Foursquare-NYC POI) 3-Seed (+ST-RSI-FT)
+    # 3 & 4. Task 4: TrajGPT & VOLUNTEER (Foursquare-NYC POI) 3-Seed (+ST-RSI-FT)
     # =========================================================================
     tr_n, va_n, te_n, cm_n, cn_n, nv_n, _ = build_nyc_poi_tensors(f"{DATA_DIR}/nyc.pkl", win_len=32, stride=16, device=device)
 
     for idx_m, (mname, is_vol, base_lr, ft_lr) in enumerate([
         ("trajgpt_nyc", False, 1e-3, 2e-4),
         ("volunteer_nyc", True, 1.5e-3, 3e-4),
-    ], start=4):
-        print(f"\n=== [{idx_m}/5] Task 4: {mname} (Foursquare-NYC POI) 3-Seed ===", flush=True)
+    ], start=3):
+        print(f"\n=== [{idx_m}/4] Task 4: {mname} (Foursquare-NYC POI) 3-Seed ===", flush=True)
         b_jsd, r_jsd = [], []
         for sd in seeds:
             set_seed(sd)
@@ -173,14 +148,14 @@ def main():
                 bm, _ = train_volunteer(bm, tr_n, va_n, cm_n, cn_n, nv_n, device, max_epochs=70, batch_size=128, lr=base_lr, patience=10, eval_every=2)
                 b0 = evaluate_volunteer(bm, te_n, cm_n, cn_n, nv_n, device, gen_eval=True, seed=777)
             else:
-                bm = TrajGPTVisit(nv_n, d_model=256, nhead=4, num_layers=4, dropout=0.15).to(device)
+                bm = TrajGPT(nv_n, d_model=256, nhead=4, num_layers=4, dropout=0.15).to(device)
                 bm, _ = train_trajgpt(bm, tr_n, va_n, cm_n, cn_n, nv_n, device, max_epochs=70, batch_size=128, lr=base_lr, patience=10, eval_every=2)
-                b0 = evaluate_trajgpt_geolife(bm, te_n, cm_n, cn_n, nv_n, device, gen_eval=True, seed=777)
+                b0 = evaluate_trajgpt(bm, te_n, cm_n, cn_n, nv_n, device, gen_eval=True, seed=777)
 
             cm = copy.deepcopy(bm)
             best_r = b0
             for it in range(1, 4):
-                aug_tr, _ = generate_rsi_nyc(cm, is_vol, tr_n, cm_n, cn_n, device,
+                aug_tr, _ = generate_trajgpt(cm, is_vol, tr_n, cm_n, cn_n, device,
                                              fidelity_control=True, max_alpha=0.35, w_syn=0.5,
                                              v_max_kmh=120.0, tau=50, seed=sd * 10 + it)
                 set_seed(sd + 100 + it)
@@ -190,7 +165,7 @@ def main():
                     tr = evaluate_volunteer(nm, te_n, cm_n, cn_n, nv_n, device, gen_eval=True, seed=777)
                 else:
                     nm, _ = train_trajgpt(nm, aug_tr, va_n, cm_n, cn_n, nv_n, device, max_epochs=30, batch_size=128, lr=ft_lr, patience=10, eval_every=2)
-                    tr = evaluate_trajgpt_geolife(nm, te_n, cm_n, cn_n, nv_n, device, gen_eval=True, seed=777)
+                    tr = evaluate_trajgpt(nm, te_n, cm_n, cn_n, nv_n, device, gen_eval=True, seed=777)
                 if tr["mean_jsd"] < best_r["mean_jsd"]:
                     best_r = tr
                 cm = nm
@@ -199,9 +174,7 @@ def main():
         out["tasks"][mname] = {"mean_jsd": summarize_3seed(b_jsd, r_jsd, lower_is_better=True)}
 
     out["elapsed_sec"] = round(time.time() - t0, 1)
-    out_path = f"{ROOT_DIR}/outputs/multi_seed.json"
-    with open(out_path, "w") as f:
-        json.dump(out, f, indent=2)
+    save_json(out, a.out)
     print("\n=== SUMMARY ===", flush=True)
     print(json.dumps(out, indent=2), flush=True)
 

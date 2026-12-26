@@ -14,9 +14,9 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-from run_trajgpt_geolife_rsi import TrajGPTVisit, evaluate_trajgpt_geolife, set_seed, train_trajgpt
-from run_t4_generation_suite import VOLUNTEER, evaluate_volunteer, merge_gen_splits, train_volunteer
-from run_t4_nyc_poi_gen import build_nyc_poi_tensors
+from common import set_seed
+from trajgpt import TrajGPT, build_nyc_poi_tensors, evaluate_trajgpt, merge_gen_splits, train_trajgpt
+from volunteer import VOLUNTEER, evaluate_volunteer, train_volunteer
 
 
 def gen_spatial_jitter_geo(tr, c_m, c_norm, n_syn, sub_prob=0.20, seed=401):
@@ -222,7 +222,7 @@ def main():
         def make_model():
             if is_vol:
                 return VOLUNTEER(num_vocab, d_model=256, d_latent=64, dropout=0.15).to(device)
-            return TrajGPTVisit(num_vocab, d_model=256, nhead=4, num_layers=4, dropout=0.15).to(device)
+            return TrajGPT(num_vocab, d_model=256, nhead=4, num_layers=4, dropout=0.15).to(device)
 
         def fit(mod, tr_d, lr=1e-3, max_ep=70):
             if is_vol:
@@ -234,7 +234,7 @@ def main():
         def eval_fn(mod):
             if is_vol:
                 return evaluate_volunteer(mod, te, c_m, c_norm, num_vocab, device, gen_eval=True, seed=777)
-            return evaluate_trajgpt_geolife(mod, te, c_m, c_norm, num_vocab, device, gen_eval=True, seed=777)
+            return evaluate_trajgpt(mod, te, c_m, c_norm, num_vocab, device, gen_eval=True, seed=777)
 
         base_lr = 1.5e-3 if is_vol else 1e-3
 
@@ -258,7 +258,7 @@ def main():
 
         results["models"][mname] = mres
 
-    out_path = f"{ROOT_DIR}/outputs/paper_suite/da_baselines_generation_nyc.json"
+    out_path = f"{ROOT_DIR}/outputs/baselines/da_generation.json"
     os.makedirs(os.path.dirname(out_path), exist_ok=True)
     with open(out_path, "w") as f:
         json.dump(results, f, indent=2)

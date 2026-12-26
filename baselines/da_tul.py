@@ -3,8 +3,6 @@ import sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))  # repo root
 from retraj_paths import ROOT_DIR, DATA_DIR, GPU
 import json
-import os
-import sys
 import time
 from collections import defaultdict
 
@@ -14,9 +12,9 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-
-from run_s2tul_rsi import S2TUL, evaluate_s2tul, load_tul_tensors, set_seed, train_s2tul
-from run_maintul_and_brightkite import MainTUL, train_maintul
+from common import set_seed
+from maintul import MainTUL, train_maintul
+from s2tul import S2TUL, evaluate_s2tul, load_tul_tensors, train_s2tul
 
 
 def merge_tul(tr, syn, w_syn=0.5):
@@ -252,7 +250,7 @@ def main():
         "nyc": run_city_tul("nyc", f"{DATA_DIR}/nyc.pkl", device),
         "elapsed_sec": round(time.time() - t0, 1),
     }
-    out_path = f"{ROOT_DIR}/outputs/paper_suite/da_baselines_task3_tul.json"
+    out_path = f"{ROOT_DIR}/outputs/baselines/da_tul.json"
     os.makedirs(os.path.dirname(out_path), exist_ok=True)
     json.dump(out, open(out_path, "w"), indent=2)
     print(f"[T3] Done in {out['elapsed_sec']}s -> {out_path}", flush=True)

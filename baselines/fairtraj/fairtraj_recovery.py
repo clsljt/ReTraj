@@ -4,8 +4,6 @@ import sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))  # repo root
 from retraj_paths import ROOT_DIR, GPU
 import json
-import os
-import sys
 import time
 
 import numpy as np
@@ -14,11 +12,9 @@ import torch
 ST_RSI = ROOT_DIR
 
 from fairtraj_engine import run_fairtraj_generate
-from run_trajbert_rsi import set_seed
-from run_recovery_screen import build_model
-from run_recovery_fast import evaluate_gpu_resident, train_fast_gpu
-from run_paper_ablations import load_chengdu
-from run_teri_rsi import TERI, train_teri
+from common import set_seed
+from teri import TERI, train_teri
+from trajbert import build_model, evaluate_gpu_resident, load_chengdu, train_fast_gpu
 
 
 def gen_fairtraj_chengdu(tr_cn, tr_v, mapper, n_syn=1000, device=None, seed=105):
@@ -132,7 +128,7 @@ def main():
         "teri": r_te,
         "elapsed_sec": round(time.time() - t0, 1),
     }
-    out_path = f"{ST_RSI}/outputs/paper_suite/fairtraj_t2_recovery.json"
+    out_path = f"{ST_RSI}/outputs/baselines/fairtraj_recovery.json"
     os.makedirs(os.path.dirname(out_path), exist_ok=True)
     with open(out_path, "w") as f:
         json.dump(out, f, indent=2)

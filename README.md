@@ -6,12 +6,15 @@ check keeps the credible ones, and the backbone is updated on the enlarged data.
 Two update modes are provided: **ReTraj** (retrain from scratch each round) and **ReTraj-FT** (fine-tune from the
 previous round with a small learning rate).
 
-| Task | Backbones | Folders |
+| Task | Backbones | Files in `baselines/` |
 |---|---|---|
-| Trajectory-user linking (TUL) | S2TUL, MainTUL | `baselines/s2tul/`, `baselines/maintul/` |
-| Trajectory recovery | TrajBERT, TERI | `baselines/trajbert/`, `baselines/teri/` |
-| Next-location prediction | ROTAN, GETNext | `baselines/rotan/`, `baselines/getnext/` |
-| Trajectory generation | TrajGPT, VOLUNTEER | `baselines/trajgpt/` |
+| Trajectory-user linking (TUL) | S2TUL, MainTUL | `s2tul.py`, `maintul.py` |
+| Trajectory recovery | TrajBERT, TERI | `trajbert.py`, `teri.py` |
+| Next-location prediction | ROTAN, GETNext | `rotan.py`, `getnext.py` |
+| Trajectory generation | TrajGPT, VOLUNTEER | `trajgpt.py`, `volunteer.py` |
+
+Each file holds the model, its training and evaluation, and the ReTraj synthesis with fidelity control
+(`generate_*`). The recursive rounds are in `experiments/`, one script per task.
 
 The backbones are re-implemented here under one training and evaluation pipeline.
 
@@ -21,7 +24,7 @@ The backbones are re-implemented here under one training and evaluation pipeline
 pip install -r requirements.txt
 ```
 
-A CUDA GPU is required. Scripts without a `--gpu` option read the GPU index from `RETRAJ_GPU` (default 0).
+A CUDA GPU is required. Baseline scripts read the GPU index from `RETRAJ_GPU` (default 0).
 
 ## Data
 
@@ -47,38 +50,26 @@ To keep the data elsewhere, set `RETRAJ_DATA` (processed files) and `RETRAJ_RAW`
 
 ## Running
 
-Each script trains the base model, runs the recursive rounds and writes a JSON file with the metrics of every round.
+Each script trains the base model, runs the recursive rounds and writes a JSON file with the metrics of every round to
+`outputs/`. `--arm` selects the method: `retrain` (ReTraj), `ft` (ReTraj-FT) or `nofid` (no fidelity control).
 
 ```bash
-# TUL, 6 rounds.  --arm: retrain (ReTraj) | ft (ReTraj-FT) | nofid (no fidelity control)
-python experiments/tul_6rounds.py --combo s2tul_sydney --arm retrain --gpu 0 --dir outputs/tul
-
-# Recovery on Chengdu, 6 rounds, all arms
-python experiments/recovery_6rounds.py --model trajbert --gpu 0 --dir outputs/recovery
-
-# Next-location, 6 rounds on NYC; 3 rounds on both cities
-python experiments/fidelity_ablation.py --job base    --combo rotan_nyc --gpu 0 --dir outputs/fidelity_ablation
-python experiments/fidelity_ablation.py --job variant --combo rotan_nyc --variant full --gpu 0 --dir outputs/fidelity_ablation
-python baselines/rotan/run_rotan_multi_iter.py --gpu 0
-python baselines/getnext/run_getnext_dyn_graph.py
-
-# Generation on NYC: the base models first, then 6 rounds
-python experiments/generation_3rounds.py --model TrajGPT --gpu 0 --dir outputs/generation_3rounds
-python experiments/generation_6rounds.py --model trajgpt --arm ft --gpu 0 --dir outputs/generation
+python experiments/tul.py        --model s2tul   --city sydney --arm retrain     # s2tul | maintul,  sydney | nyc
+python experiments/nextloc.py    --model rotan   --city nyc --arm retrain --iters 6   # rotan | getnext
+python experiments/generation.py --model trajgpt --arm ft                        # trajgpt | volunteer
+python experiments/recovery.py   --model trajbert                                # trajbert | teri, runs all three arms
 ```
 
-Most scripts in `experiments/` accept `--smoke` for a quick run that only checks the pipeline.
+Common options: `--gpu`, `--seed`, `--iters`, `--out`, and `--smoke` for a quick pipeline check.
 
-| Experiment | Script |
+| Study | Command |
 |---|---|
-| ReTraj-FT for TUL and recovery | `experiments/finetune_3rounds.py` |
-| Component ablation | `experiments/fidelity_ablation.py`, `tul_6rounds.py`, `recovery_6rounds.py`, `generation_6rounds.py` |
-| Synthetic-sample weight, threshold | `experiments/sensitivity_weight_threshold.py`, `tul_6rounds.py` |
-| Per-round synthesis ratio | `experiments/sensitivity_ratio.py` (`--job base` first) |
-| Multiple seeds | `baselines/rotan/run_multi_seed.py`, `experiments/generation_seeds.py`, `baselines/trajbert/run_trajbert_rsi_converged.py` |
-| Data noise | `experiments/noise_robustness.py` |
-
-`experiments/merge_*.py` collect the per-run files. In the result files `st_rsi` denotes ReTraj.
+| Component ablation | `nextloc.py --arm no_phys` / `no_self`, `generation.py --arm no_phys` / `no_self`; without fidelity control: `--arm nofid` (`nofid_ft` for generation) |
+| Synthesis ratio | `tul.py --alpha 0.1`, `nextloc.py --alpha 0.1` |
+| Synthetic-sample weight | `tul.py --w_syn 0.3`, `nextloc.py --w_syn 0.3` |
+| Data noise | `tul.py --model s2tul --city sydney --eta 0.3` |
+| Transfer between backbones | `transfer.py` |
+| Three seeds | `multi_seed.py` |
 
 Seeds are fixed, but several GPU operations are not deterministic, so repeated runs of some models (TrajBERT, TERI, GETNext)
 and of the noise- and diffusion-based baselines can differ.
@@ -94,12 +85,12 @@ Every baseline is run on all eight backbones. Each script covers both backbones 
 | Next-location (ROTAN, GETNext) | `baselines/da_nextloc.py` | `baselines/fairtraj/fairtraj_nextloc.py` |
 | Generation (TrajGPT, VOLUNTEER) | `baselines/da_generation.py` | `baselines/fairtraj/fairtraj_generation.py` |
 
-- **Base**: the backbone trained on the original data only. For TUL, recovery and next-location it is round 0 of the ReTraj
+- **Base**: the backbone trained on the original data only. For TUL, recovery and next-location it is round 0 of the
   scripts above.
 - **Spatial-Jitter**: adds spatial noise to GPS points, or moves a check-in to a nearby POI.
 - **Subtraj-Drop / Detour**: drops part of a trajectory; the recovery task uses a detour instead (`subtraj_detour`).
 - **TransGraph-Aug**: samples new trajectories from the transition graph of the training data.
-- **Diffusion-Aug**: generates trajectories with a diffusion model (`difftraj_aug` in the code and result files).
+- **Diffusion-Aug**: generates trajectories with a diffusion model (`difftraj_aug` in the code).
 - **FairTraj**: density-aware generative augmentation, using the [official code](https://github.com/witcozyT/FairTraj)
   (commit `9d60652`) with a small patch for points outside the quadtree and degenerate density estimates.
 

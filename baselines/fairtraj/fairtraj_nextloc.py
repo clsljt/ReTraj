@@ -4,8 +4,6 @@ import sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))  # repo root
 from retraj_paths import ROOT_DIR, DATA_DIR, GPU
 import json
-import os
-import sys
 import time
 
 import numpy as np
@@ -15,8 +13,9 @@ import torch
 ST_RSI = ROOT_DIR
 
 from fairtraj_engine import run_fairtraj_generate
-from run_rotan_rsi import ROTAN, evaluate_rotan, load_checkin_tensors, set_seed, train_rotan
-from run_getnext_rsi import GETNext, build_flow_graph_sparse
+from common import set_seed
+from getnext import GETNext, build_flow_graph_sparse
+from rotan import ROTAN, evaluate_rotan, load_checkin_tensors, train_rotan
 
 
 def merge_splits(tr, syn, w_syn=0.5):
@@ -146,7 +145,7 @@ def main():
         "nyc": run_city("nyc", f"{DATA_DIR}/nyc.pkl", device),
         "elapsed_sec": round(time.time() - t0, 1),
     }
-    out_path = f"{ST_RSI}/outputs/paper_suite/fairtraj_t3_nextloc.json"
+    out_path = f"{ST_RSI}/outputs/baselines/fairtraj_nextloc.json"
     os.makedirs(os.path.dirname(out_path), exist_ok=True)
     with open(out_path, "w") as f:
         json.dump(out, f, indent=2)

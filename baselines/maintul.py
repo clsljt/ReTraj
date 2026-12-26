@@ -1,92 +1,13 @@
-import os
-import sys
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))  # repo root
-from retraj_paths import ROOT_DIR, DATA_DIR, RAW_DIR, GPU
+"""MainTUL for trajectory-user linking."""
 import copy
-import datetime
-import json
 import math
-import os
-import pickle
-import sys
 import time
-from collections import Counter, defaultdict
 
-import numpy as np
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-from run_s2tul_rsi import S2TUL, evaluate_s2tul, generate_s2tul_rsi, load_tul_tensors, run_city as run_s2tul_city, set_seed
-
-
-def prep_brightkite():
-    out_pkl = f"{DATA_DIR}/brightkite_sparse.pkl"
-    if os.path.exists(out_pkl):
-        return out_pkl
-    print("Preparing Brightkite sparse pkl (strict per-user 70/10/20 temporal split)...", flush=True)
-    raw_path = f"{RAW_DIR}/brightkite/Checkins_Unknown.txt"
-    user_recs = defaultdict(list)
-    poi_coords_raw = {}
-    with open(raw_path) as f:
-        for idx, line in enumerate(f):
-            if idx >= 1500000:
-                break
-            parts = line.strip().split("\t")
-            if len(parts) < 5:
-                continue
-            try:
-                uid, ts_str, lat, lon, pid = parts[0], parts[1], float(parts[2]), float(parts[3]), parts[4]
-                if not (-90 <= lat <= 90 and -180 <= lon <= 180) or (abs(lat) < 1e-6 and abs(lon) < 1e-6):
-                    continue
-                dt = datetime.datetime.strptime(ts_str, "%Y-%m-%dT%H:%M:%SZ")
-                ts = int(dt.timestamp())
-                tslot = dt.hour * 2 + (1 if dt.minute >= 30 else 0)
-            except Exception:
-                continue
-            user_recs[uid].append((pid, tslot, ts))
-            if pid not in poi_coords_raw:
-                poi_coords_raw[pid] = (lat, lon)
-
-    poi_cnt = Counter(r[0] for recs in user_recs.values() for r in recs)
-    valid_pois = {p for p, c in poi_cnt.items() if c >= 15}
-    poi2id = {p: i + 1 for i, p in enumerate(sorted(valid_pois))}
-
-    users_dict = {}
-    uid_new = 0
-    for uid, recs in user_recs.items():
-        recs = [r for r in recs if r[0] in poi2id]
-        if len(recs) < 15 or len(recs) > 250:
-            continue
-        recs.sort(key=lambda x: x[2])
-        sessions, cur = [], [recs[0]]
-        for r in recs[1:]:
-            if r[2] - cur[-1][2] > 72 * 3600:
-                if len(cur) >= 2:
-                    sessions.append([(poi2id[x[0]], x[1], x[2]) for x in cur])
-                cur = [r]
-            else:
-                cur.append(r)
-        if len(cur) >= 2:
-            sessions.append([(poi2id[x[0]], x[1], x[2]) for x in cur])
-        if len(sessions) < 5:
-            continue
-        n = len(sessions)
-        n_tr = max(3, int(n * 0.7))
-        n_va = max(1, int(n * 0.1))
-        if n_tr + n_va >= n:
-            n_tr = n - 2
-            n_va = 1
-        users_dict[uid_new] = {"train": sessions[:n_tr], "val": sessions[n_tr : n_tr + n_va], "test": sessions[n_tr + n_va :]}
-        uid_new += 1
-        if uid_new >= 1500:
-            break
-
-    poi_coords = {poi2id[p]: poi_coords_raw[p] for p in poi2id}
-    data = {"users": users_dict, "num_users": uid_new, "num_locs": len(poi2id) + 1, "num_times": 48, "poi_coords": poi_coords}
-    pickle.dump(data, open(out_pkl, "wb"))
-    print(f"Saved {out_pkl}: users={uid_new}, locs={len(poi2id)}", flush=True)
-    return out_pkl
+from s2tul import evaluate_s2tul
 
 
 class MainTUL(nn.Module):
@@ -190,44 +111,3 @@ def train_maintul(model, tr_dict, va_dict, c_norm, device, max_epochs=100, batch
                 break
     model.load_state_dict(best_st)
     return model, {"best_epoch": best_ep, "stopped_epoch": ep, "train_sec": round(time.time() - t0, 1)}
-
-
-def run_maintul_city(city: str, pkl_path: str, gpu: int, seed: int):
-    device = torch.device(f"cuda:{gpu}")
-    splits, num_locs, num_users, c_norm = load_tul_tensors(pkl_path, max_len=64, device=device)
-    tau = max(5, min(50, int(0.005 * num_locs)))
-    print(f"\n=== MainTUL (IJCAI 2022) | {city.upper()} | locs={num_locs} users={num_users} tau={tau} ===", flush=True)
-
-    set_seed(seed)
-    bm = MainTUL(num_locs, num_users).to(device)
-    bm, bi = train_maintul(bm, splits["train"], splits["val"], c_norm, device, tag=f"MainTUL-{city}-Base")
-    br = evaluate_s2tul(bm, splits["test"], c_norm)
-    print(f"[MainTUL-{city} BASE] TEST: {br}", flush=True)
-
-    comb_r, r_st = generate_s2tul_rsi(bm, splits["train"], c_norm, device, fidelity_control=True, tau=tau, top_k=5, max_alpha=0.5, w_syn=0.5, seed=seed + 100)
-    print(f"[MainTUL-{city} ST-RSI Gen] {r_st}", flush=True)
-    set_seed(seed)
-    rm = MainTUL(num_locs, num_users).to(device)
-    rm, ri = train_maintul(rm, comb_r, splits["val"], c_norm, device, tag=f"MainTUL-{city}-STRSI")
-    rr = evaluate_s2tul(rm, splits["test"], c_norm)
-    print(f"[MainTUL-{city} ST-RSI] TEST: {rr}", flush=True)
-
-    comb_n, n_st = generate_s2tul_rsi(bm, splits["train"], c_norm, device, fidelity_control=False, top_k=5, max_alpha=r_st["alpha"], w_syn=0.5, seed=seed + 200)
-    set_seed(seed)
-    nm = MainTUL(num_locs, num_users).to(device)
-    nm, ni = train_maintul(nm, comb_n, splits["val"], c_norm, device, tag=f"MainTUL-{city}-NoFid")
-    nr = evaluate_s2tul(nm, splits["test"], c_norm)
-    print(f"[MainTUL-{city} NoFid] TEST: {nr}", flush=True)
-
-    out = {"model": "MainTUL", "city": city, "tau": tau, "base": {"train": bi, "test": br}, "st_rsi_retrain": {"train": ri, "test": rr, "gen": r_st}, "no_fidelity_retrain": {"train": ni, "test": nr, "gen": n_st}}
-    json.dump(out, open(f"{ROOT_DIR}/outputs/maintul/maintul_{city}_s{seed}.json", "w"), indent=2)
-
-
-if __name__ == "__main__":
-    bk_pkl = prep_brightkite()
-    # 1. S2TUL on Brightkite (completes S2TUL 3-dataset coverage!)
-    run_s2tul_city("brightkite", bk_pkl, gpu=GPU, seed=42)
-    # 2. MainTUL on Sydney, NYC, Brightkite!
-    run_maintul_city("sydney", f"{DATA_DIR}/sydney.pkl", gpu=GPU, seed=42)
-    run_maintul_city("nyc", f"{DATA_DIR}/nyc.pkl", gpu=GPU, seed=42)
-    run_maintul_city("brightkite", bk_pkl, gpu=GPU, seed=42)

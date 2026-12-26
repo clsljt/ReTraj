@@ -1,14 +1,7 @@
-import os
-import sys
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))  # repo root
-from retraj_paths import ROOT_DIR, DATA_DIR, GPU
-import argparse
+"""S2TUL for trajectory-user linking, with ReTraj synthesis."""
 import copy
-import json
 import math
-import os
 import pickle
-import random
 import time
 
 import numpy as np
@@ -16,12 +9,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-
-def set_seed(seed: int):
-    random.seed(seed)
-    np.random.seed(seed)
-    torch.manual_seed(seed)
-    torch.cuda.manual_seed_all(seed)
+from common import set_seed
 
 
 class S2TUL(nn.Module):
@@ -206,7 +194,7 @@ def train_s2tul(model, tr_dict, va_dict, c_norm, device, max_epochs=100, batch_s
 
 
 @torch.no_grad()
-def generate_s2tul_rsi(model, tr_dict, c_norm, device, fidelity_control=True, tau=20, top_k=5, max_alpha=0.5, w_syn=0.5, seed=42):
+def generate_s2tul(model, tr_dict, c_norm, device, fidelity_control=True, tau=20, top_k=5, max_alpha=0.5, w_syn=0.5, seed=42):
     """Bidirectional Re-Mask + User-Identity Self-Consistency Fidelity for S2TUL."""
     set_seed(seed)
     model.eval()
@@ -287,45 +275,3 @@ def generate_s2tul_rsi(model, tr_dict, c_norm, device, fidelity_control=True, ta
         "w": torch.cat([tr_dict["w"], torch.full((len(s_lo),), w_syn, device=device)], dim=0),
     }
     return comb, {"raw_accepted": raw_acc, "kept": int(len(s_lo)), "alpha": round(len(s_lo) / max(1, N), 4)}
-
-
-def run_city(city: str, pkl_path: str, gpu: int, seed: int):
-    device = torch.device(f"cuda:{gpu}")
-    splits, num_locs, num_users, c_norm = load_tul_tensors(pkl_path, max_len=64, device=device)
-    tau = max(5, min(50, int(0.005 * num_locs)))
-    print(f"\n=== S2TUL (WSDM 2023) | {city.upper()} | locs={num_locs} users={num_users} tau={tau} ===", flush=True)
-
-    set_seed(seed)
-    base_m = S2TUL(num_locs, num_users).to(device)
-    base_m, b_info = train_s2tul(base_m, splits["train"], splits["val"], c_norm, device, tag=f"S2TUL-{city}-Base")
-    b_res = evaluate_s2tul(base_m, splits["test"], c_norm)
-    print(f"[S2TUL-{city} BASE] TEST: {b_res}", flush=True)
-
-    comb_rsi, rsi_stats = generate_s2tul_rsi(base_m, splits["train"], c_norm, device, fidelity_control=True, tau=tau, top_k=5, max_alpha=0.5, w_syn=0.5, seed=seed + 100)
-    print(f"[S2TUL-{city} ST-RSI Gen] {rsi_stats}", flush=True)
-    set_seed(seed)
-    rsi_m = S2TUL(num_locs, num_users).to(device)
-    rsi_m, r_info = train_s2tul(rsi_m, comb_rsi, splits["val"], c_norm, device, tag=f"S2TUL-{city}-STRSI")
-    r_res = evaluate_s2tul(rsi_m, splits["test"], c_norm)
-    print(f"[S2TUL-{city} ST-RSI] TEST: {r_res}", flush=True)
-
-    comb_nf, nf_stats = generate_s2tul_rsi(base_m, splits["train"], c_norm, device, fidelity_control=False, top_k=5, max_alpha=rsi_stats["alpha"], w_syn=0.5, seed=seed + 200)
-    set_seed(seed)
-    nf_m = S2TUL(num_locs, num_users).to(device)
-    nf_m, nf_info = train_s2tul(nf_m, comb_nf, splits["val"], c_norm, device, tag=f"S2TUL-{city}-NoFid")
-    nf_res = evaluate_s2tul(nf_m, splits["test"], c_norm)
-    print(f"[S2TUL-{city} NoFid] TEST: {nf_res}", flush=True)
-
-    out = {"city": city, "tau": tau, "seed": seed, "base": {"train": b_info, "test": b_res}, "st_rsi_retrain": {"train": r_info, "test": r_res, "gen": rsi_stats}, "no_fidelity_retrain": {"train": nf_info, "test": nf_res, "gen": nf_stats}}
-    out_p = f"{ROOT_DIR}/outputs/s2tul/s2tul_{city}_s{seed}.json"
-    json.dump(out, open(out_p, "w"), indent=2)
-    print(f"Saved -> {out_p}", flush=True)
-
-
-if __name__ == "__main__":
-    p = argparse.ArgumentParser()
-    p.add_argument("--gpu", type=int, default=GPU)
-    p.add_argument("--seed", type=int, default=42)
-    args = p.parse_args()
-    run_city("sydney", f"{DATA_DIR}/sydney.pkl", args.gpu, args.seed)
-    run_city("nyc", f"{DATA_DIR}/nyc.pkl", args.gpu, args.seed)

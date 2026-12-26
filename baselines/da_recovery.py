@@ -4,8 +4,6 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 from retraj_paths import ROOT_DIR, GPU
 import json
 import math
-import os
-import sys
 import time
 from collections import defaultdict
 
@@ -14,12 +12,9 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-
-from run_trajbert_rsi import SpatialGridMapper, set_seed
-from run_recovery_screen import build_model
-from run_recovery_fast import evaluate_gpu_resident, train_fast_gpu
-from run_paper_ablations import load_chengdu
-from run_teri_rsi import TERI, train_teri
+from common import set_seed
+from teri import TERI, train_teri
+from trajbert import SpatialGridMapper, build_model, evaluate_gpu_resident, load_chengdu, train_fast_gpu
 
 
 def compute_apen_and_density(grids_tensor, valid_tensor, num_vocab, max_seqs=1000):
@@ -277,7 +272,7 @@ def main():
         print(f"    -> TERI+{name}: MAE={r_te['mae_m']}m RMSE={r_te['rmse_m']}m A1={r_te['grid_acc@1']} ({r_te['train_sec']}s)", flush=True)
 
     out["elapsed_sec"] = round(time.time() - t0, 1)
-    out_path = f"{ROOT_DIR}/outputs/paper_suite/da_baselines_task1_recovery.json"
+    out_path = f"{ROOT_DIR}/outputs/baselines/da_recovery.json"
     os.makedirs(os.path.dirname(out_path), exist_ok=True)
     json.dump(out, open(out_path, "w"), indent=2)
     print(f"[T1] Done in {out['elapsed_sec']}s -> {out_path}", flush=True)
