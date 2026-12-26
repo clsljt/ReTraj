@@ -24,10 +24,6 @@ from run_trajgpt_geolife_rsi import (
 from run_t4_generation_suite import (
     VOLUNTEER,
     evaluate_volunteer,
-    gen_difftraj_geo,
-    gen_spatial_jitter_geo,
-    gen_subtraj_drop_geo,
-    gen_transgraph_geo,
     merge_gen_splits,
     train_volunteer,
 )
@@ -248,16 +244,6 @@ def main():
     )
     print(f"[DATA] {meta}", flush=True)
 
-    N_tr = tr["reg"].size(0)
-    n_syn_da = int(round(N_tr * 0.35))
-    print(f"[DA] Generating 4 shared trajectory-native DA baselines (n_syn={n_syn_da})...", flush=True)
-    da_pools = {}
-    da_pools["Spatial-Jitter"], t1 = gen_spatial_jitter_geo(tr, c_m, c_norm, n_syn_da, seed=401)
-    da_pools["Subtraj-Drop"], t2 = gen_subtraj_drop_geo(tr, n_syn_da, seed=402)
-    da_pools["TransGraph-Aug"], t3 = gen_transgraph_geo(tr, c_norm, n_syn_da, seed=403)
-    da_pools["DiffTraj-Aug"], t4 = gen_difftraj_geo(tr, c_norm, num_vocab, n_syn_da, T=60, epochs=40, seed=404)
-    print(f"[DA] Done in {t1}/{t2}/{t3}/{t4}s", flush=True)
-
     results = {"meta": meta, "models": {}}
 
     for mname in ["TrajGPT", "VOLUNTEER"]:
@@ -293,17 +279,7 @@ def main():
         mres["Base"] = {**base_ev, **tr_info}
         print(f"[{mname}] Base: MeanJSD={base_ev['mean_jsd']:.5f} (Loc={base_ev['loc_jsd']:.5f}, Dist={base_ev['dist_jsd']:.5f}, Rad={base_ev['rad_jsd']:.5f}, Dur={base_ev['dur_jsd']:.5f}) NLL={base_ev['nll']:.4f}", flush=True)
 
-        # 2. 4 DA Baselines
-        for bname, syn_d in da_pools.items():
-            set_seed(42)
-            mod = make_model()
-            aug_tr = merge_gen_splits(tr, syn_d, w_syn=0.5)
-            mod, ti = fit(mod, aug_tr, lr=base_lr, max_ep=70)
-            ev = eval_fn(mod)
-            mres[bname] = {**ev, **ti}
-            print(f"[{mname}] +{bname}: MeanJSD={ev['mean_jsd']:.5f} (Loc={ev['loc_jsd']:.5f}, Dist={ev['dist_jsd']:.5f}, Rad={ev['rad_jsd']:.5f}, Dur={ev['dur_jsd']:.5f})", flush=True)
-
-        # 3. No-Fidelity (3 iters, Retrain)
+        # 2. No-Fidelity (3 iters, Retrain)
         cur_mod = copy.deepcopy(base_model)
         nf_iters = []
         for it in range(1, 4):
@@ -318,7 +294,7 @@ def main():
             cur_mod = nxt_mod
         mres["No-Fidelity"] = nf_iters
 
-        # 4. +ST-RSI (Retrain, 3 iters)
+        # 3. +ST-RSI (Retrain, 3 iters)
         cur_mod = copy.deepcopy(base_model)
         rsi_iters = []
         for it in range(1, 4):
@@ -334,7 +310,7 @@ def main():
             cur_mod = nxt_mod
         mres["ST-RSI"] = rsi_iters
 
-        # 5. +ST-RSI-FT (Fine-Tune from Base, 3 iters)
+        # 4. +ST-RSI-FT (Fine-Tune from Base, 3 iters)
         cur_mod = make_model()
         cur_mod.load_state_dict(copy.deepcopy(base_state))
         ft_iters = []

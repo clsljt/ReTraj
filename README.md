@@ -85,14 +85,14 @@ and of the noise- and diffusion-based baselines can differ.
 
 ## Baselines
 
-Every baseline is run on all eight backbones. Each script covers both backbones of its task.
+Every baseline is run on all eight backbones. Each script covers both backbones of its task. All of them are in `baselines/`.
 
 | Task (backbones) | Base, Spatial-Jitter, Subtraj-Drop / Detour, TransGraph-Aug, Diffusion-Aug | FairTraj |
 |---|---|---|
-| TUL (S2TUL, MainTUL) | `s2tul/run_t3_da_baselines.py` | `baselines/fairtraj/run_fairtraj_t1_tul.py` |
-| Recovery (TrajBERT, TERI) | `trajbert/run_t1_da_baselines.py` | `baselines/fairtraj/run_fairtraj_t2_recovery.py` |
-| Next-location (ROTAN, GETNext) | `rotan/run_t2_da_baselines.py` | `baselines/fairtraj/run_fairtraj_t3_nextloc.py` |
-| Generation (TrajGPT, VOLUNTEER) | `trajgpt/run_t4_nyc_poi_gen.py` | `baselines/fairtraj/run_fairtraj_t4_generation.py` |
+| TUL (S2TUL, MainTUL) | `baselines/da_tul.py` | `baselines/fairtraj/fairtraj_tul.py` |
+| Recovery (TrajBERT, TERI) | `baselines/da_recovery.py` | `baselines/fairtraj/fairtraj_recovery.py` |
+| Next-location (ROTAN, GETNext) | `baselines/da_nextloc.py` | `baselines/fairtraj/fairtraj_nextloc.py` |
+| Generation (TrajGPT, VOLUNTEER) | `baselines/da_generation.py` | `baselines/fairtraj/fairtraj_generation.py` |
 
 - **Base**: the backbone trained on the original data only. For TUL, recovery and next-location it is round 0 of the ReTraj
   scripts above.
@@ -109,7 +109,7 @@ FairTraj has to be fetched first; the other baselines need no extra code:
 git clone https://github.com/witcozyT/FairTraj.git third_party/FairTraj
 cd third_party/FairTraj && git checkout 9d606529ce69757ff32e91b40403341734da557b
 git apply ../../baselines/fairtraj/fairtraj_density.patch && pip install -r requirements.txt && cd ../..
-python baselines/fairtraj/run_fairtraj_t1_tul.py
+python baselines/fairtraj/fairtraj_tul.py
 ```
 
 ## Acknowledgement

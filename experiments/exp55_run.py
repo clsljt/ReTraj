@@ -19,7 +19,7 @@ def save(name, d): np.savez_compressed(f"{a.dir}/exp55_set_{name}.npz", **{k: d[
 def same(x, y, ks=("acc@1", "acc@5", "macro_f1")): return all(x[k] == y[k] for k in ks)
 R = ROOT_DIR; res = {"tag": tag, "smoke": a.smoke, "seed": 42}
 if a.job == "fair":
-    import run_fairtraj_t1_tul as F
+    import fairtraj_tul as F
     if a.smoke:
         g0 = F.run_fairtraj_generate
         F.run_fairtraj_generate = lambda *x, **k: g0(*x, **{**k, "dwgat_epochs": 2, "ddpm_epochs": 1})
@@ -37,7 +37,7 @@ else:
     def fit(d, seed, t): M.set_seed(seed); m = M.S2TUL(V, U).to(dev); return M.train_s2tul(m, d, sp["val"], cn, dev, tag=t, **sm)
     ev = lambda m, s="test": M.evaluate_s2tul(m, sp[s], cn)
     if a.job == "da":
-        import run_t3_da_baselines as D
+        import da_tul as D
         rf = f"{R}/outputs/paper_suite/da_baselines_task3_tul.json"; ref = json.load(open(rf))["sydney"]["s2tul"] if os.path.exists(rf) else None; n = int(N0 * 0.5); save("original", tr)
         for name, g in (("spatial_jitter", lambda: D.gen_spatial_jitter_tul(tr, cn, n, seed=301)), ("subtraj_drop", lambda: D.gen_subtraj_drop_tul(tr, n, seed=302)),
                         ("transgraph_aug", lambda: D.gen_transgraph_tul(tr, n, seed=303)), ("difftraj_aug", lambda: D.gen_difftraj_tul(tr, V, U, n, T=60, epochs=40, seed=304))):
